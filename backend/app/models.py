@@ -68,3 +68,98 @@ class LogEntry(BaseModel):
     end_time: Optional[str] = None
     status: str
     output: str = ""
+
+
+class KnowledgeRecommendRequest(BaseModel):
+    output: str
+    exit_code: Optional[int] = None
+    task_id: str = ""
+    server_id: str = ""
+    server_name: str = ""
+    command: str = ""
+    top_k: int = 5
+
+
+class KnowledgeFeedbackRequest(BaseModel):
+    task_id: str
+    pattern_id: str
+    helpful: bool
+    comment: str = ""
+    user_action: str = ""
+
+
+class KnowledgeQuestionRequest(BaseModel):
+    question: str
+    context_output: str = ""
+
+
+class SolutionRefResponse(BaseModel):
+    title: str
+    url: str
+
+
+class SolutionResponse(BaseModel):
+    title: str
+    description: str
+    steps: List[str] = Field(default_factory=list)
+    references: List[SolutionRefResponse] = Field(default_factory=list)
+
+
+class SimilarCaseResponse(BaseModel):
+    case_id: str
+    task_id: str = ""
+    server_name: str = ""
+    command: str = ""
+    exit_code: Optional[int] = None
+    error_keywords: List[str] = Field(default_factory=list)
+    user_action: str = ""
+    resolved: bool = False
+    feedback_score: float = 0.0
+    positive_rate: float = 0.0
+    created_at: str = ""
+
+
+class RecommendationResponse(BaseModel):
+    error_pattern_id: str
+    category: str
+    severity: str
+    score: float
+    matched_keywords: List[str] = Field(default_factory=list)
+    matched_synonyms: List[str] = Field(default_factory=list)
+    exit_code_match: bool = False
+    solutions: List[SolutionResponse] = Field(default_factory=list)
+    similar_cases: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class FeedbackResponse(BaseModel):
+    id: str
+    task_id: str
+    pattern_id: str
+    helpful: bool
+    comment: str = ""
+    created_at: str = ""
+
+
+class QuestionAnswerResponse(BaseModel):
+    answer: str
+    steps: List[str] = Field(default_factory=list)
+    pattern_id: Optional[str] = None
+    confidence: float = 0.0
+    related_patterns: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class ExitCodeInfoResponse(BaseModel):
+    exit_code: int
+    meaning: str
+    category: str
+    severity: str
+
+
+class PatternInfoResponse(BaseModel):
+    id: str
+    keywords: List[str] = Field(default_factory=list)
+    synonyms: List[str] = Field(default_factory=list)
+    exit_codes: List[int] = Field(default_factory=list)
+    category: str = ""
+    severity: str = "medium"
+    solution_count: int = 0

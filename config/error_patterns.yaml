@@ -1,0 +1,404 @@
+error_patterns:
+  - id: permission_denied
+    keywords:
+      - "permission denied"
+      - "access denied"
+      - "operation not permitted"
+      - "insufficient privileges"
+      - "not authorized"
+      - "authentication failure"
+    synonyms:
+      - "perm denied"
+      - "perms denied"
+      - "no permission"
+      - "access refused"
+      - "auth failed"
+      - "privilege error"
+      - "权限不足"
+      - "权限被拒绝"
+      - "认证失败"
+    exit_codes: [126, 1]
+    category: permission
+    severity: high
+    solutions:
+      - title: "检查sudo配置和文件权限"
+        description: "当出现permission denied时，通常是因为当前用户没有执行权限或文件权限设置不正确"
+        steps:
+          - "使用 ls -la 检查目标文件/目录的权限设置"
+          - "检查当前用户身份: whoami, id"
+          - "如需提权执行: sudo !! 或在命令前添加sudo"
+          - "修改文件权限: chmod +x <file> 或 chmod 755 <file>"
+          - "修改文件所有者: chown <user>:<group> <file>"
+          - "检查sudoers配置: visudo"
+          - "检查SELinux/AppArmor是否阻止: getenforce / aa-status"
+        references:
+          - title: "Linux文件权限详解"
+            url: "kb://linux-file-permissions"
+          - title: "sudo配置最佳实践"
+            url: "kb://sudo-configuration"
+
+  - id: connection_timeout
+    keywords:
+      - "connection timeout"
+      - "connection timed out"
+      - "network is unreachable"
+      - "no route to host"
+      - "connection refused"
+      - "could not resolve host"
+    synonyms:
+      - "timeout"
+      - "timed out"
+      - "连接超时"
+      - "网络不可达"
+      - "无法连接"
+      - "连接被拒"
+      - "host unreachable"
+      - "net unreachable"
+    exit_codes: [124, 28, 1]
+    category: network
+    severity: high
+    solutions:
+      - title: "防火墙规则和网络诊断"
+        description: "连接超时通常涉及网络层问题，需要逐步排查网络连通性和防火墙配置"
+        steps:
+          - "使用 ping <host> 检查基本网络连通性"
+          - "使用 traceroute <host> 追踪路由路径"
+          - "检查端口连通性: telnet <host> <port> 或 nc -zv <host> <port>"
+          - "检查防火墙规则: iptables -L -n 或 firewall-cmd --list-all"
+          - "检查DNS解析: nslookup <host> 或 dig <host>"
+          - "检查本地路由: route -n 或 ip route"
+          - "检查网络接口状态: ip addr, ip link"
+          - "查看系统日志: dmesg | tail, journalctl -u network"
+        references:
+          - title: "网络故障排查指南"
+            url: "kb://network-troubleshooting"
+          - title: "防火墙配置手册"
+            url: "kb://firewall-configuration"
+
+  - id: disk_full
+    keywords:
+      - "no space left on device"
+      - "disk full"
+      - "write error: no space"
+      - "cannot create directory"
+      - "failed to write"
+    synonyms:
+      - "磁盘满"
+      - "空间不足"
+      - "磁盘空间不足"
+      - "no space"
+      - "out of space"
+      - "storage full"
+      - "inode exhausted"
+    exit_codes: [1, 28]
+    category: disk
+    severity: critical
+    solutions:
+      - title: "清理日志和扩容步骤"
+        description: "磁盘空间不足时，需要清理无用文件并评估是否需要扩容"
+        steps:
+          - "查看磁盘使用: df -h"
+          - "查看inode使用: df -i"
+          - "查找大文件: find / -type f -size +100M 2>/dev/null"
+          - "查看目录占用: du -sh /* | sort -rh | head -10"
+          - "清理日志文件: find /var/log -name '*.log' -mtime +7 -delete"
+          - "截断大日志: > /var/log/large.log"
+          - "清理包缓存: apt clean / yum clean all"
+          - "清理Docker: docker system prune -a"
+          - "检查日志轮转配置: /etc/logrotate.d/"
+          - "如需扩容: LVM扩展或添加新磁盘"
+        references:
+          - title: "磁盘空间清理指南"
+            url: "kb://disk-cleanup-guide"
+          - title: "LVM扩容操作手册"
+            url: "kb://lvm-expansion"
+
+  - id: command_not_found
+    keywords:
+      - "command not found"
+      - "no such file or directory"
+      - "not a command"
+      - "is not recognized"
+    synonyms:
+      - "命令未找到"
+      - "找不到命令"
+      - "cmd not found"
+      - "unknown command"
+      - "invalid command"
+    exit_codes: [127, 1]
+    category: command
+    severity: medium
+    solutions:
+      - title: "检查命令路径和安装"
+        description: "命令未找到可能是命令未安装或PATH环境变量配置有误"
+        steps:
+          - "确认命令是否存在: which <command> 或 type <command>"
+          - "检查PATH变量: echo $PATH"
+          - "搜索可用包: apt search <pkg> / yum search <pkg>"
+          - "安装缺失命令: apt install <pkg> / yum install <pkg>"
+          - "检查命令别名: alias"
+          - "如已安装但找不到: ln -s /full/path/to/binary /usr/local/bin/<name>"
+        references:
+          - title: "Linux包管理指南"
+            url: "kb://package-management"
+
+  - id: memory_error
+    keywords:
+      - "out of memory"
+      - "cannot allocate memory"
+      - "killed"
+      - "oom killer"
+      - "memory allocation failed"
+    synonyms:
+      - "内存不足"
+      - "OOM"
+      - "内存溢出"
+      - "oom-kill"
+      - "out of mem"
+    exit_codes: [137, 1]
+    category: memory
+    severity: critical
+    solutions:
+      - title: "内存不足排查与优化"
+        description: "OOM问题需要定位内存消耗源并采取优化或扩容措施"
+        steps:
+          - "查看内存使用: free -h"
+          - "查看进程内存: ps aux --sort=-%mem | head -20"
+          - "查看OOM日志: dmesg | grep -i oom"
+          - "检查swap配置: swapon -s"
+          - "临时添加swap: fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile"
+          - "调整oom_score: echo -1000 > /proc/<pid>/oom_score_adj"
+          - "分析进程内存映射: pmap -x <pid>"
+          - "检查系统限制: ulimit -a"
+        references:
+          - title: "Linux内存管理指南"
+            url: "kb://memory-management"
+
+  - id: ssh_connection_failed
+    keywords:
+      - "ssh: connect to host"
+      - "connection refused"
+      - "ssh_exchange_identification"
+      - "host key verification failed"
+      - "permission denied (publickey)"
+      - "too many authentication failures"
+    synonyms:
+      - "SSH连接失败"
+      - "SSH拒绝连接"
+      - "SSH认证失败"
+      - "ssh failed"
+      - "ssh refused"
+      - "host key mismatch"
+    exit_codes: [255, 1]
+    category: ssh
+    severity: high
+    solutions:
+      - title: "SSH连接故障排查"
+        description: "SSH连接问题需要逐一排查网络、认证和配置"
+        steps:
+          - "检查sshd服务状态: systemctl status sshd"
+          - "检查SSH端口监听: ss -tlnp | grep 22"
+          - "测试TCP连接: telnet <host> 22"
+          - "检查known_hosts: ssh-keygen -R <host>"
+          - "查看SSH配置: cat /etc/ssh/sshd_config"
+          - "检查认证日志: tail -50 /var/log/auth.log"
+          - "尝试verbose模式: ssh -vvv <host>"
+          - "检查密钥权限: chmod 600 ~/.ssh/id_rsa, chmod 700 ~/.ssh"
+        references:
+          - title: "SSH故障排查手册"
+            url: "kb://ssh-troubleshooting"
+
+  - id: service_not_running
+    keywords:
+      - "service not found"
+      - "unit not found"
+      - "failed to start"
+      - "inactive (dead)"
+      - "service is not running"
+    synonyms:
+      - "服务未运行"
+      - "服务启动失败"
+      - "服务不存在"
+      - "unit failed"
+      - "daemon not running"
+    exit_codes: [1, 3, 5]
+    category: service
+    severity: high
+    solutions:
+      - title: "服务管理故障排查"
+        description: "服务无法启动或未运行需要检查配置和依赖"
+        steps:
+          - "查看服务状态: systemctl status <service>"
+          - "查看服务日志: journalctl -u <service> -n 50"
+          - "检查服务配置: <service> --test-config 或检查配置文件语法"
+          - "检查端口冲突: ss -tlnp | grep <port>"
+          - "检查依赖服务: systemctl list-dependencies <service>"
+          - "尝试手动启动排查: <service> --debug 或前台模式运行"
+          - "检查资源限制: systemctl show <service> -p LimitNOFILE"
+        references:
+          - title: "Systemd服务管理指南"
+            url: "kb://systemd-management"
+
+  - id: syntax_error
+    keywords:
+      - "syntax error"
+      - "unexpected token"
+      - "parse error"
+      - "invalid syntax"
+      - "command substitution"
+    synonyms:
+      - "语法错误"
+      - "解析错误"
+      - "invalid syntax"
+      - "unexpected end"
+      - "syntax err"
+    exit_codes: [2, 1]
+    category: syntax
+    severity: medium
+    solutions:
+      - title: "脚本语法错误排查"
+        description: "脚本语法错误需要定位错误行并修正"
+        steps:
+          - "使用 bash -n <script> 进行语法检查"
+          - "使用 shellcheck <script> 进行静态分析"
+          - "查看报错行号，定位到具体位置"
+          - "检查引号是否匹配"
+          - "检查变量引用是否正确: ${var} vs $var"
+          - "检查特殊字符是否转义"
+          - "使用 bash -x <script> 逐行调试"
+        references:
+          - title: "Bash脚本调试指南"
+            url: "kb://bash-debugging"
+
+  - id: process_not_found
+    keywords:
+      - "no such process"
+      - "process not found"
+      - "pid not found"
+    synonyms:
+      - "进程不存在"
+      - "PID未找到"
+      - "no process"
+    exit_codes: [1]
+    category: process
+    severity: low
+    solutions:
+      - title: "进程管理排查"
+        description: "进程不存在可能是已退出或PID错误"
+        steps:
+          - "检查进程是否运行: ps aux | grep <name>"
+          - "使用pgrep查找: pgrep -f <pattern>"
+          - "检查进程树: pstree -p"
+          - "查看最近退出进程: dmesg | grep -i killed"
+          - "检查cgroup限制: cat /proc/<pid>/cgroup"
+        references:
+          - title: "Linux进程管理"
+            url: "kb://process-management"
+
+  - id: certificate_error
+    keywords:
+      - "certificate verify failed"
+      - "ssl handshake failed"
+      - "self signed certificate"
+      - "certificate has expired"
+      - "unable to get local issuer certificate"
+    synonyms:
+      - "证书错误"
+      - "SSL错误"
+      - "证书过期"
+      - "自签名证书"
+      - "cert error"
+      - "ssl error"
+      - "tls error"
+    exit_codes: [1, 60]
+    category: security
+    severity: high
+    solutions:
+      - title: "SSL/TLS证书问题排查"
+        description: "证书验证失败需要检查证书链、有效期和信任配置"
+        steps:
+          - "检查证书有效期: openssl x509 -in <cert> -noout -dates"
+          - "验证证书链: openssl verify -CAfile <ca> <cert>"
+          - "检查证书详情: openssl x509 -in <cert> -text -noout"
+          - "测试SSL连接: openssl s_client -connect <host>:<port>"
+          - "更新CA证书包: update-ca-certificates"
+          - "检查系统时间: date (时间偏差会导致证书验证失败)"
+          - "临时跳过验证(仅调试): curl -k 或 wget --no-check-certificate"
+        references:
+          - title: "SSL/TLS故障排查"
+            url: "kb://ssl-troubleshooting"
+
+  - id: resource_busy
+    keywords:
+      - "device or resource busy"
+      - "resource temporarily unavailable"
+      - "text file busy"
+      - "resource busy"
+    synonyms:
+      - "资源忙"
+      - "设备占用"
+      - "文件被占用"
+      - "device busy"
+      - "resource locked"
+    exit_codes: [16, 1]
+    category: resource
+    severity: medium
+    solutions:
+      - title: "资源占用排查"
+        description: "资源被占用需要找到占用进程并处理"
+        steps:
+          - "查找占用进程: lsof <file> 或 fuser <file>"
+          - "查找挂载点占用: fuser -m <mount_point>"
+          - "检查文件锁: lslk 或 fuser -v <file>"
+          - "强制卸载: umount -l <mount> (lazy unmount)"
+          - "杀掉占用进程: kill <pid> 或 fuser -k <file>"
+          - "检查NFS挂载: mount | grep nfs"
+        references:
+          - title: "Linux资源管理"
+            url: "kb://resource-management"
+
+exit_code_mappings:
+  0:
+    meaning: "成功"
+    category: success
+    severity: none
+  1:
+    meaning: "一般性错误"
+    category: general
+    severity: low
+  2:
+    meaning: "误用shell命令"
+    category: syntax
+    severity: medium
+  126:
+    meaning: "命令不可执行(权限问题)"
+    category: permission
+    severity: high
+  127:
+    meaning: "命令未找到"
+    category: command
+    severity: medium
+  128:
+    meaning: "退出参数无效"
+    category: general
+    severity: low
+  130:
+    meaning: "Ctrl+C中断"
+    category: signal
+    severity: none
+  137:
+    meaning: "进程被SIGKILL杀死(通常是OOM)"
+    category: memory
+    severity: critical
+  139:
+    meaning: "段错误(Segmentation fault)"
+    category: crash
+    severity: critical
+  143:
+    meaning: "进程被SIGTERM终止"
+    category: signal
+    severity: low
+  255:
+    meaning: "退出码超出范围(SSH错误等)"
+    category: ssh
+    severity: high

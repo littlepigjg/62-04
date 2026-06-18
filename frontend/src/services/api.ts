@@ -6,6 +6,13 @@ import type {
   LogEntry,
   CommandExecuteRequest,
   ScriptExecuteRequest,
+  KnowledgeRecommendation,
+  KnowledgeFeedbackRequest,
+  KnowledgeFeedbackResponse,
+  QuestionAnswer,
+  ExitCodeInfo,
+  PatternInfo,
+  SimilarCase,
 } from '../types';
 
 const api = axios.create({
@@ -63,6 +70,33 @@ export const logsApi = {
     api.get('/logs/dates').then(r => r.data),
   getByTask: (taskId: string): Promise<LogEntry> =>
     api.get(`/logs/${taskId}`).then(r => r.data),
+};
+
+export const knowledgeApi = {
+  recommend: (params: {
+    output: string;
+    exit_code?: number | null;
+    task_id?: string;
+    server_id?: string;
+    server_name?: string;
+    command?: string;
+    top_k?: number;
+  }): Promise<KnowledgeRecommendation[]> =>
+    api.post('/knowledge/recommend', params).then(r => r.data),
+  feedback: (data: KnowledgeFeedbackRequest): Promise<KnowledgeFeedbackResponse> =>
+    api.post('/knowledge/feedback', data).then(r => r.data),
+  ask: (question: string, context_output?: string): Promise<QuestionAnswer> =>
+    api.post('/knowledge/ask', { question, context_output: context_output || '' }).then(r => r.data),
+  similarCases: (output: string, exit_code?: number | null, limit?: number): Promise<SimilarCase[]> =>
+    api.get('/knowledge/similar-cases', { params: { output, exit_code, limit } }).then(r => r.data),
+  exitCodeInfo: (exitCode: number): Promise<ExitCodeInfo> =>
+    api.get(`/knowledge/exit-code/${exitCode}`).then(r => r.data),
+  patterns: (): Promise<PatternInfo[]> =>
+    api.get('/knowledge/patterns').then(r => r.data),
+  reload: (): Promise<{ status: string; message: string }> =>
+    api.post('/knowledge/reload').then(r => r.data),
+  stats: (): Promise<Record<string, unknown>> =>
+    api.get('/knowledge/stats').then(r => r.data),
 };
 
 export default api;

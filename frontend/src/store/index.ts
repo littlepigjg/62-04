@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import type { ServerConfig, ExecutionResult, ScriptTemplate, StreamMessage } from '../types';
+import type { ServerConfig, ExecutionResult, ScriptTemplate, StreamMessage, KnowledgeRecommendation } from '../types';
 
 interface TaskOutput {
   taskId: string;
@@ -18,6 +18,7 @@ interface AppState {
   activeTasks: Map<string, ExecutionResult>;
   taskOutputs: Map<string, TaskOutput>;
   currentTab: string;
+  knowledgeCache: Map<string, KnowledgeRecommendation[]>;
 
   setServers: (servers: ServerConfig[]) => void;
   addServer: (server: ServerConfig) => void;
@@ -35,6 +36,9 @@ interface AppState {
   handleStreamMessage: (msg: StreamMessage) => void;
   clearTask: (taskId: string) => void;
 
+  setKnowledgeCache: (key: string, recommendations: KnowledgeRecommendation[]) => void;
+  getKnowledgeCache: (key: string) => KnowledgeRecommendation[] | undefined;
+
   setCurrentTab: (tab: string) => void;
 }
 
@@ -45,6 +49,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   activeTasks: new Map(),
   taskOutputs: new Map(),
   currentTab: 'execute',
+  knowledgeCache: new Map(),
 
   setServers: (servers) => set({ servers }),
   addServer: (server) => set(state => {
@@ -147,6 +152,17 @@ export const useAppStore = create<AppState>((set, get) => ({
     active.delete(taskId);
     return { taskOutputs: outputs, activeTasks: active };
   }),
+
+  setKnowledgeCache: (key, recommendations) => set(state => {
+    const cache = new Map(state.knowledgeCache);
+    cache.set(key, recommendations);
+    if (cache.size > 100) {
+      const firstKey = cache.keys().next().value;
+      if (firstKey) cache.delete(firstKey);
+    }
+    return { knowledgeCache: cache };
+  }),
+  getKnowledgeCache: (key) => get().knowledgeCache.get(key),
 
   setCurrentTab: (tab) => set({ currentTab: tab }),
 }));

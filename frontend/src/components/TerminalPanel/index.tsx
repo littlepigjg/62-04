@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
   Row,
   Col,
@@ -34,10 +34,14 @@ import {
   LoadingOutlined,
   ClockCircleFilled,
   ThunderboltFilled,
+  RobotOutlined,
+  LeftOutlined,
+  RightOutlined,
 } from '@ant-design/icons';
 import { serversApi, executeApi, templatesApi } from '@/services/api';
 import { wsService } from '@/services/websocket';
 import { useAppStore } from '@/store';
+import SmartAssistant from '@/components/SmartAssistant';
 import type { ServerConfig, ScriptTemplate } from '@/types';
 
 const { TextArea } = Input;
@@ -161,17 +165,40 @@ interface OutputTabProps {
   stderr: string;
   status: string;
   exitCode: number | null;
+  command: string;
   onClear?: () => void;
+  highlightLine?: number | null;
 }
 
-const OutputTab: React.FC<OutputTabProps> = ({ taskId, serverName, stdout, stderr, status, exitCode, onClear }) => {
+const OutputTab: React.FC<OutputTabProps> = ({
+  taskId,
+  serverId,
+  serverName,
+  stdout,
+  stderr,
+  status,
+  exitCode,
+  command,
+  onClear,
+  highlightLine,
+}) => {
   const outputRef = useRef<HTMLDivElement>(null);
+  const lineRefs = useRef<Map<number, HTMLDivElement>>(new Map());
 
   useEffect(() => {
     if (outputRef.current) {
       outputRef.current.scrollTop = outputRef.current.scrollHeight;
     }
   }, [stdout, stderr]);
+
+  useEffect(() => {
+    if (highlightLine && lineRefs.current.has(highlightLine)) {
+      const el = lineRefs.current.get(highlightLine);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }, [highlightLine]);
 
   const copyOutput = async () => {
     try {
@@ -197,6 +224,15 @@ const OutputTab: React.FC<OutputTabProps> = ({ taskId, serverName, stdout, stder
     }
   };
 
+  const isFailed = status === 'failed' || status === 'error';
+
+  const stdoutLines = stdout.split('\n');
+  const stderrLines = stderr.split('\n');
+  const errorIndicators = [
+    'error', 'failed', 'denied', 'timeout', 'refused',
+    'cannot', 'unable', 'not found', 'killed', 'fatal',
+  ];
+
   return (
     <div className="output-tab">
       <div className="output-header">
@@ -208,6 +244,13 @@ const OutputTab: React.FC<OutputTabProps> = ({ taskId, serverName, stdout, stder
           {statusBadge()}
         </Space>
         <Space>
+          {isFailed && (
+            <Tooltip title="智能助手将自动分析错误并推荐解决方案">
+              <Tag color="processing" icon={<RobotOutlined />}>
+                智能诊断中
+              </Tag>
+            </Tooltip>
+          )}
           <Button size="small" icon={<CopyOutlined />} onClick={copyOutput}>复制</Button>
           {onClear && (
             <Button size="small" danger icon={<DeleteOutlined />} onClick={onClear}>清除</Button>
@@ -215,12 +258,85 @@ const OutputTab: React.FC<OutputTabProps> = ({ taskId, serverName, stdout, stder
         </Space>
       </div>
       <div className="output-content" ref={outputRef}>
-        {stdout.split('\n').map((line, i) => (
-          <div key={`o-${i}`} className="stdout" style={{ color: '#d4d4d4' }}>{line}</div>
-        ))}
-        {stderr.split('\n').map((line, i) => (
-          <div key={`e-${i}`} className="stderr" style={{ color: '#f48771' }}>{line}</div>
-        ))}
+        {stdoutLines.map((line, i) => {
+          const lineNum = i + 1;
+          const isHighlighted = highlightLine === lineNum;
+          const isError = errorIndicators.some(ind => line.toLowerCase().includes(ind));
+          return (
+            <div
+              key={`o-${i}`}
+              ref={el => { if (el) lineRefs.current.set(lineNum, el); }}
+              className="stdout"
+              style={{
+                color: '#d4d4d4',
+                background: isHighlighted
+                  ? 'rgba(22, 119, 255, 0.2)'
+                  : isError
+                    ? 'rgba(244, 135, 113, 0.08)'
+                    : 'transparent',
+                borderLeft: isHighlighted
+                  ? '2px solid #1677ff'
+                  : isError
+                    ? '2px solid rgba(244, 135, 113, 0.3)'
+                    : '2px solid transparent',
+                padding: '0 4px',
+                display: 'flex',
+              }}
+            >
+              <span
+                style={{
+                  color: '#555',
+                  fontSize: 10,
+                  minWidth: 32,
+                  textAlign: 'right',
+                  marginRight: 8,
+                  userSelect: 'none',
+                  lineHeight: '19px',
+                }}
+              >
+                {lineNum}
+              </span>
+              <span style={{ flex: 1 }}>{line}</span>
+            </div>
+          );
+        })}
+        {stderrLines.map((line, i) => {
+          const lineNum = stdoutLines.length + i + 1;
+          const isHighlighted = highlightLine === lineNum;
+          return (
+            <div
+              key={`e-${i}`}
+              ref={el => { if (el) lineRefs.current.set(lineNum, el); }}
+              className="stderr"
+              style={{
+                color: '#f48771',
+                background: isHighlighted
+                  ? 'rgba(244, 135, 113, 0.2)'
+                  : 'rgba(244, 135, 113, 0.05)',
+                borderLeft: isHighlighted
+                  ? '2px solid #f48771'
+                  : '2px solid rgba(244, 135, 113, 0.2)',
+                padding: '0 4px',
+                display: 'flex',
+              }}
+            >
+              <span
+                style={{
+                  color: '#555',
+                  fontSize: 10,
+                  minWidth: 32,
+                  textAlign: 'right',
+                  marginRight: 8,
+                  userSelect: 'none',
+                  lineHeight: '19px',
+                }}
+              >
+                {lineNum}
+              </span>
+              <span style={{ flex: 1 }}>{line}</span>
+            </div>
+          );
+        })}
         {!stdout && !stderr && status === 'pending' && (
           <Text type="secondary" style={{ opacity: 0.6 }}>等待执行...</Text>
         )}
@@ -252,6 +368,8 @@ const TerminalPanel: React.FC = () => {
   const [timeout, setTimeout] = useState(300);
   const [executing, setExecuting] = useState(false);
   const [activeTaskKey, setActiveTaskKey] = useState<string | null>(null);
+  const [showAssistant, setShowAssistant] = useState(false);
+  const [highlightLine, setHighlightLine] = useState<number | null>(null);
 
   useEffect(() => {
     serversApi.list().then(setServers).catch(() => {});
@@ -330,6 +448,21 @@ const TerminalPanel: React.FC = () => {
     setScriptName(tpl.name.endsWith('.sh') ? tpl.name : `${tpl.name}.sh`);
     message.success(`已加载模板：${tpl.name}`);
   };
+
+  const activeOutput = activeTaskKey ? taskOutputs.get(activeTaskKey) : null;
+
+  useEffect(() => {
+    if (activeOutput) {
+      const isFailed = activeOutput.status === 'failed' || activeOutput.status === 'error';
+      if (isFailed) {
+        setShowAssistant(true);
+      }
+    }
+  }, [activeOutput?.status, activeOutput?.exitCode]);
+
+  const handleLineClick = useCallback((lineNumber: number, _stream: 'stdout' | 'stderr') => {
+    setHighlightLine(lineNumber);
+  }, []);
 
   const templateMenuItems = templates.length > 0
     ? templates.map(t => ({
@@ -502,6 +635,18 @@ const TerminalPanel: React.FC = () => {
                 )}
               </Space>
             }
+            extra={
+              outputList.length > 0 ? (
+                <Button
+                  size="small"
+                  type={showAssistant ? 'primary' : 'default'}
+                  icon={<RobotOutlined />}
+                  onClick={() => setShowAssistant(!showAssistant)}
+                >
+                  {showAssistant ? '收起助手' : '智能助手'}
+                </Button>
+              ) : undefined
+            }
             style={{ minHeight: 560 }}
             bodyStyle={{ padding: 0 }}
           >
@@ -516,68 +661,87 @@ const TerminalPanel: React.FC = () => {
                 />
               </div>
             ) : (
-              <div style={{ background: '#1e1e1e', minHeight: 520 }}>
-                <Tabs
-                  activeKey={activeTaskKey || undefined}
-                  onChange={setActiveTaskKey}
-                  tabPosition="left"
-                  tabBarStyle={{
-                    background: '#252526',
-                    minWidth: 200,
-                    paddingTop: 8,
-                    margin: 0,
-                    borderRight: '1px solid #3c3c3c',
-                  }}
-                  style={{ height: 520 }}
-                  items={outputList.map(([taskId, output]) => ({
-                    key: taskId,
-                    label: (
-                      <div style={{ paddingRight: 12, minWidth: 160 }}>
-                        <div style={{
-                          color: output.status === 'success' ? '#73d13d'
-                            : output.status === 'failed' || output.status === 'error' ? '#ff7875'
-                            : output.status === 'running' ? '#40a9ff'
-                            : '#ccc',
-                          fontSize: 12,
-                          fontWeight: 500,
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}>
-                          {output.status === 'running' && <LoadingOutlined style={{ marginRight: 4 }} />}
-                          {output.status === 'success' && <CheckCircleFilled style={{ marginRight: 4 }} />}
-                          {(output.status === 'failed' || output.status === 'error') && (
-                            <CloseCircleFilled style={{ marginRight: 4 }} />
-                          )}
-                          {output.status === 'pending' && <ClockCircleFilled style={{ marginRight: 4 }} />}
-                          {output.serverName}
+              <div style={{ display: 'flex', background: '#1e1e1e', minHeight: 520 }}>
+                <div style={{ flex: 1, overflow: 'hidden' }}>
+                  <Tabs
+                    activeKey={activeTaskKey || undefined}
+                    onChange={setActiveTaskKey}
+                    tabPosition="left"
+                    tabBarStyle={{
+                      background: '#252526',
+                      minWidth: 200,
+                      paddingTop: 8,
+                      margin: 0,
+                      borderRight: '1px solid #3c3c3c',
+                    }}
+                    style={{ height: 520 }}
+                    items={outputList.map(([taskId, output]) => ({
+                      key: taskId,
+                      label: (
+                        <div style={{ paddingRight: 12, minWidth: 160 }}>
+                          <div style={{
+                            color: output.status === 'success' ? '#73d13d'
+                              : output.status === 'failed' || output.status === 'error' ? '#ff7875'
+                              : output.status === 'running' ? '#40a9ff'
+                              : '#ccc',
+                            fontSize: 12,
+                            fontWeight: 500,
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}>
+                            {output.status === 'running' && <LoadingOutlined style={{ marginRight: 4 }} />}
+                            {output.status === 'success' && <CheckCircleFilled style={{ marginRight: 4 }} />}
+                            {(output.status === 'failed' || output.status === 'error') && (
+                              <CloseCircleFilled style={{ marginRight: 4 }} />
+                            )}
+                            {output.status === 'pending' && <ClockCircleFilled style={{ marginRight: 4 }} />}
+                            {output.serverName}
+                          </div>
+                          <div style={{
+                            color: '#666',
+                            fontSize: 11,
+                            fontFamily: 'monospace',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}>
+                            {taskId.slice(-12)}
+                          </div>
                         </div>
-                        <div style={{
-                          color: '#666',
-                          fontSize: 11,
-                          fontFamily: 'monospace',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}>
-                          {taskId.slice(-12)}
-                        </div>
-                      </div>
-                    ),
-                    children: (
-                      <OutputTab
-                        taskId={taskId}
-                        serverId={output.serverId}
-                        serverName={output.serverName}
-                        stdout={output.stdout}
-                        stderr={output.stderr}
-                        status={output.status}
-                        exitCode={output.exitCode}
-                        onClear={() => { clearTask(taskId); }}
-                      />
-                    ),
-                  }))}
-                />
+                      ),
+                      children: (
+                        <OutputTab
+                          taskId={taskId}
+                          serverId={output.serverId}
+                          serverName={output.serverName}
+                          stdout={output.stdout}
+                          stderr={output.stderr}
+                          status={output.status}
+                          exitCode={output.exitCode}
+                          command={activeOutput?.taskId === taskId && activeOutput ? '' : ''}
+                          onClear={() => { clearTask(taskId); }}
+                          highlightLine={activeTaskKey === taskId ? highlightLine : null}
+                        />
+                      ),
+                    }))}
+                  />
+                </div>
+                {showAssistant && activeOutput && (
+                  <div style={{ width: 380, flexShrink: 0, height: 520, overflow: 'hidden' }}>
+                    <SmartAssistant
+                      taskId={activeTaskKey || ''}
+                      serverId={activeOutput.serverId}
+                      serverName={activeOutput.serverName}
+                      stdout={activeOutput.stdout}
+                      stderr={activeOutput.stderr}
+                      exitCode={activeOutput.exitCode}
+                      status={activeOutput.status}
+                      command={''}
+                      onLineClick={handleLineClick}
+                    />
+                  </div>
+                )}
               </div>
             )}
           </Card>
